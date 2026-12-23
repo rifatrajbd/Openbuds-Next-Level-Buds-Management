@@ -1,6 +1,22 @@
+<div align="center">
+
 # OpenBuds
 
-**Next-level control for realme Buds on Android.** Battery, noise control, sound, touch controls and Bluetooth codec, in one Material 3 app.
+**Next-level control for realme Buds on Android.**<br>
+Battery, noise control, sound, touch controls and Bluetooth codec, in one Material 3 app.
+
+[![Download OpenBuds](https://img.shields.io/badge/Download-OpenBuds_APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/rifatrajbd/Openbuds-Next-Level-Buds-Management/releases/latest/download/OpenBuds.apk)
+[![Download Tuned with OpenBuds support](https://img.shields.io/badge/Download-Tuned_for_OpenBuds-4285F4?style=for-the-badge&logo=android&logoColor=white)](https://github.com/rifatrajbd/Openbuds-Next-Level-Buds-Management/releases/latest/download/Tuned-for-OpenBuds.apk)
+
+[![Release](https://img.shields.io/github/v/release/rifatrajbd/Openbuds-Next-Level-Buds-Management?label=release)](https://github.com/rifatrajbd/Openbuds-Next-Level-Buds-Management/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/rifatrajbd/Openbuds-Next-Level-Buds-Management/total?label=downloads)](https://github.com/rifatrajbd/Openbuds-Next-Level-Buds-Management/releases)
+[![Stars](https://img.shields.io/github/stars/rifatrajbd/Openbuds-Next-Level-Buds-Management?style=flat)](https://github.com/rifatrajbd/Openbuds-Next-Level-Buds-Management/stargazers)
+[![Issues](https://img.shields.io/github/issues/rifatrajbd/Openbuds-Next-Level-Buds-Management)](https://github.com/rifatrajbd/Openbuds-Next-Level-Buds-Management/issues)
+[![Last commit](https://img.shields.io/github/last-commit/rifatrajbd/Openbuds-Next-Level-Buds-Management)](https://github.com/rifatrajbd/Openbuds-Next-Level-Buds-Management/commits/main)
+[![License](https://img.shields.io/github/license/rifatrajbd/Openbuds-Next-Level-Buds-Management)](LICENSE)
+![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
+
+</div>
 
 ![Home, connection popup, music quality and setup](docs/screens.webp)
 
@@ -25,7 +41,7 @@ OpenBuds only shows what your buds say they support, so the list depends on the 
 - Tuned offers an equaliser measured for your exact buds, when there is one.
 - While Tuned plays, OpenBuds turns off game mode. If Tuned's headphone EQ is on, the buds' own preset is set to Balanced so the two don't stack. Your settings come back afterwards.
 
-This needs a Tuned version with OpenBuds support. You can turn it off under **Music quality**.
+This needs [Tuned for OpenBuds](https://github.com/rifatrajbd/Openbuds-Next-Level-Buds-Management/releases/latest/download/Tuned-for-OpenBuds.apk), which installs over your current Tuned. You can turn it off under **Music quality**.
 
 ## Supported buds
 
@@ -41,9 +57,10 @@ Other realme Buds connect too, and the app finds out what they can do. Support f
 
 ## Getting started
 
-1. Pair your buds in Android's Bluetooth settings.
-2. Close or force-stop realme Link. Only one app can talk to the buds at a time.
-3. Open OpenBuds and follow the setup.
+1. Download [OpenBuds.apk](https://github.com/rifatrajbd/Openbuds-Next-Level-Buds-Management/releases/latest/download/OpenBuds.apk) and open it. Android may ask you to allow installing from your browser.
+2. Pair your buds in Android's Bluetooth settings.
+3. Close or force-stop realme Link. Only one app can talk to the buds at a time.
+4. Open OpenBuds and follow the setup.
 
 Requires Android 8.0 or newer. For the popup over other apps, allow **Display over other apps** when setup asks.
 
@@ -58,7 +75,7 @@ cd Openbuds-Next-Level-Buds-Management
 ./gradlew :app:testDebugUnitTest    # unit tests
 ```
 
-The release build is signed with your local debug key. Set up your own key before you distribute it.
+Without a `secrets.properties` file that points to a signing key, release builds use your local debug key. A build signed with a different key can't update the published app.
 
 ## How it fits together
 

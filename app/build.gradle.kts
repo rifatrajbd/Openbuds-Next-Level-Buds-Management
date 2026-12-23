@@ -1,8 +1,16 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// The release key's details, kept out of git. Without them, release builds use the debug key.
+val secrets = Properties().apply {
+    rootProject.file("secrets.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
+}
+val releaseKey = secrets.getProperty("RELEASE_KEYSTORE_FILE")?.let(rootProject::file)?.takeIf { it.exists() }
 
 android {
     namespace = "com.openbuds.app"
@@ -17,13 +25,20 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (releaseKey != null) create("release") {
+            storeFile = releaseKey
+            storePassword = secrets.getProperty("RELEASE_KEYSTORE_PASSWORD")
+            keyAlias = secrets.getProperty("RELEASE_KEY_ALIAS")
+            keyPassword = secrets.getProperty("RELEASE_KEY_PASSWORD")
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            // Personal builds only. Replace with a private key before distributing.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (releaseKey != null) "release" else "debug")
         }
     }
     compileOptions {
