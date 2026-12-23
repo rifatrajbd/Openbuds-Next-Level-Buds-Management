@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">OpenBuds</string>
+    <string name="tile_noise">Noise control</string>
+</resources>
