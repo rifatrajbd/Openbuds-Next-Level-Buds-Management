@@ -24,6 +24,7 @@ import com.openbuds.app.three.Shapes
 import com.openbuds.app.ui.lookOf
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Keeps the connection alive in the background and shows battery in a notification. */
 class BudsService : Service() {
@@ -65,12 +66,14 @@ class BudsService : Service() {
         if (watching) return
         watching = true
         scope.launch {
-            combine(app.buds.connection, app.buds.state, ::Pair).collect { (connection, state) ->
+            combine(app.buds.connection, app.buds.state) { connection, state ->
+                Triple(connection, summary(state), state.hasBattery)
+            }.distinctUntilChanged().collect { (connection, summary, hasBattery) ->
                 when (connection) {
                     is Connection.Connecting -> show(connection.name, "Connecting")
                     is Connection.Ready -> {
-                        show(connection.name, summary(state))
-                        if (!popupShown && state.hasBattery) {
+                        show(connection.name, summary)
+                        if (!popupShown && hasBattery) {
                             popupShown = true
                             openPopup()
                         }

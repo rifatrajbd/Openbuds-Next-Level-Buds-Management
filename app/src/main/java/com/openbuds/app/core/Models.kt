@@ -109,6 +109,16 @@ sealed interface BudsEvent {
     data class Refused(val command: BudsCommand, val message: String) : BudsEvent
 }
 
+/** Whether sending [older] first would make no difference. */
+fun BudsCommand.replaces(older: BudsCommand) = when (this) {
+    is BudsCommand.SetNoise -> older is BudsCommand.SetNoise && (level != null || older.level == null)
+    is BudsCommand.SetToggle -> older is BudsCommand.SetToggle && older.toggle == toggle
+    is BudsCommand.SetTouch -> older is BudsCommand.SetTouch && older.slot == slot
+    is BudsCommand.SelectEq -> older is BudsCommand.SelectEq
+    is BudsCommand.SetBass -> older is BudsCommand.SetBass && older.band.band == band.band
+    else -> false
+}
+
 /** The state we expect once [command] is accepted, shown until the buds confirm it. */
 fun BudsState.expecting(command: BudsCommand): BudsState = when (command) {
     is BudsCommand.SetNoise -> copy(noiseMode = command.mode, ancLevel = command.level ?: ancLevel)

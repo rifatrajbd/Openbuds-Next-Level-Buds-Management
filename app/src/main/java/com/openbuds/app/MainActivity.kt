@@ -220,7 +220,7 @@ class MainActivity : ComponentActivity() {
             app.codec.refresh()
             onPauseOrDispose { }
         }
-        val installed = MusicLink.PARTNERS.firstNotNullOfOrNull(packageManager::getLaunchIntentForPackage)
+        val installed = remember { MusicLink.PARTNERS.firstNotNullOfOrNull(packageManager::getLaunchIntentForPackage) }
         MusicScreen(
             access, auto, ldac, state, song, tuned, installed != null,
             MusicActions(

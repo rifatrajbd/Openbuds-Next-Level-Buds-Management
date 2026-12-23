@@ -44,6 +44,37 @@ fun Codec.best(ldac: LdacQuality = LdacQuality.BEST) = CodecChoice(
 /** The best of what's available, or null if there's nothing to choose from. */
 fun List<Codec>.best(ldac: LdacQuality = LdacQuality.BEST) = maxByOrNull(::rank)?.best(ldac)
 
+/**
+ * The change worth making to reach the best codec, or null. Each change of format restarts the music
+ * stream, so a codec that's already the best one keeps its sample rate and bit depth.
+ */
+fun CodecState.upgrade(ldac: LdacQuality): CodecChoice? {
+    val best = options.best(ldac) ?: return null
+    return if (best.type != current.type) best else current.copy(ldac = best.ldac).takeIf { it != current }
+}
+
+/**
+ * Limits automatic codec changes. Some buds reconnect when their codec changes, and come back on the old
+ * one; asking again every time they connect would then keep them reconnecting forever.
+ */
+class CodecAutomation {
+    private var last: Pair<String, CodecChoice>? = null
+    private var lastAt = 0L
+
+    /** What to ask the buds at [address] for at [now] (ms), or null to leave them alone. */
+    fun next(address: String, state: CodecState, ldac: LdacQuality, now: Long): CodecChoice? {
+        val choice = state.upgrade(ldac) ?: return null
+        if (last == address to choice && now - lastAt < AGAIN_MS) return null
+        last = address to choice
+        lastAt = now
+        return choice
+    }
+
+    private companion object {
+        const val AGAIN_MS = 10 * 60_000L
+    }
+}
+
 /** What a music app has told us about the song it's playing. */
 data class Song(val format: String?, val playing: Boolean, val hasOwnEq: Boolean)
 

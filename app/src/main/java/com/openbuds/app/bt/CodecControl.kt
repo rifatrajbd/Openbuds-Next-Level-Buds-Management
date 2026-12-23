@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.IntentSender
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
@@ -35,9 +36,10 @@ sealed interface CodecAccess {
  */
 @SuppressLint("MissingPermission", "DiscouragedPrivateApi", "PrivateApi", "BlockedPrivateApi")
 class CodecControl(private val context: Context, private val buds: BudsRepository, private val settings: Settings) {
-    private val scope = MainScope()
+    // These calls wait for Android's Bluetooth, which can take seconds in the middle of a codec change.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private val adapter get() = context.getSystemService(BluetoothManager::class.java)?.adapter
-    private var music: BluetoothA2dp? = null
+    @Volatile private var music: BluetoothA2dp? = null
 
     private val _access = MutableStateFlow<CodecAccess>(
         if (Build.VERSION.SDK_INT < 33) CodecAccess.TooOld else CodecAccess.Unavailable
@@ -46,6 +48,9 @@ class CodecControl(private val context: Context, private val buds: BudsRepositor
 
     /** Whether the wanted codec has been asked for since the buds connected. */
     private var applied = false
+    private val automation = CodecAutomation()
+    private var switching: Job? = null
+    private var askedAt = -SETTLE_MS
 
     init {
         if (Build.VERSION.SDK_INT >= 33) {
@@ -65,7 +70,7 @@ class CodecControl(private val context: Context, private val buds: BudsRepositor
     }
 
     private fun attach() {
-        if (music != null) return refresh()
+        if (music != null) return update()
         if (!buds.canUseBluetooth) return
         adapter?.getProfileProxy(context, object : BluetoothProfile.ServiceListener {
             override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
@@ -79,15 +84,25 @@ class CodecControl(private val context: Context, private val buds: BudsRepositor
         }, BluetoothProfile.A2DP)
     }
 
-    fun refresh() {
+    fun refresh() { scope.launch { update() } }
+
+    private fun update() {
         if (Build.VERSION.SDK_INT < 33) return
-        _access.value = read()
+        val now = read()
+        // The stream goes away for a moment while the codec changes.
+        if (now == CodecAccess.Unavailable && _access.value is CodecAccess.Ready && settling() > 0 &&
+            buds.connection.value is Connection.Ready) return
+        _access.value = now
         val ready = _access.value as? CodecAccess.Ready ?: return
         if (settings.autoCodec && !applied) {
             applied = true
-            applyBest(ready.state)
+            val address = buds.address ?: return
+            automation.next(address, ready.state, settings.ldac, SystemClock.elapsedRealtime())?.let(::change)
         }
     }
+
+    /** How long until the last change has had time to take effect. */
+    private fun settling() = askedAt + SETTLE_MS - SystemClock.elapsedRealtime()
 
     @RequiresApi(33)
     private fun read(): CodecAccess {
@@ -134,20 +149,32 @@ class CodecControl(private val context: Context, private val buds: BudsRepositor
     fun setAuto(on: Boolean, ldac: LdacQuality = settings.ldac) {
         settings.autoCodec = on
         settings.ldac = ldac
-        val ready = _access.value as? CodecAccess.Ready ?: return
-        if (on) {
+        if (on) scope.launch {
+            val ready = _access.value as? CodecAccess.Ready ?: return@launch
             applied = true
-            applyBest(ready.state)
+            ready.state.upgrade(ldac)?.let(::change)
         }
     }
 
-    private fun applyBest(state: CodecState) {
-        val best = state.options.best(settings.ldac) ?: return
-        if (best != state.current) set(best)
+    /** Changes the codec once the user has stopped tapping and any earlier change has settled. */
+    fun set(choice: CodecChoice) { scope.launch { change(choice) } }
+
+    private fun change(choice: CodecChoice) {
+        if (Build.VERSION.SDK_INT < 33) return
+        switching?.cancel()
+        switching = scope.launch {
+            delay(maxOf(400, settling()))
+            if ((_access.value as? CodecAccess.Ready)?.state?.current == choice) return@launch
+            askedAt = SystemClock.elapsedRealtime()
+            ask(choice)
+            // The broadcast tells us when it took effect; this covers a phone that refused silently.
+            delay(SETTLE_MS)
+            update()
+        }
     }
 
-    fun set(choice: CodecChoice) {
-        if (Build.VERSION.SDK_INT < 33) return
+    @RequiresApi(33)
+    private fun ask(choice: CodecChoice) {
         val device = device() ?: return
         val config = BluetoothCodecConfig.Builder()
             .setCodecType(choice.type)
@@ -163,11 +190,6 @@ class CodecControl(private val context: Context, private val buds: BudsRepositor
                 .invoke(music ?: return, device, config)
         } catch (e: ReflectiveOperationException) {
             Log.w(TAG, "Can't set the codec", e.cause ?: e)
-        }
-        // The broadcast tells us when it took effect; this covers a phone that refused silently.
-        scope.launch {
-            delay(1500)
-            refresh()
         }
     }
 
@@ -205,6 +227,7 @@ class CodecControl(private val context: Context, private val buds: BudsRepositor
     private companion object {
         const val TAG = "OpenBuds"
         const val LDAC_BASE = 1000L
+        const val SETTLE_MS = 3000L
         val RATES = mapOf(1 to 44_100, 2 to 48_000, 4 to 88_200, 8 to 96_000, 16 to 176_400, 32 to 192_000)
         val BITS = mapOf(1 to 16, 2 to 24, 4 to 32)
     }

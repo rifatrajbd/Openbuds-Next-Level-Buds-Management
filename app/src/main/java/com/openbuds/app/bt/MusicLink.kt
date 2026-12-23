@@ -26,8 +26,13 @@ class MusicLink(
 
     init {
         scope.launch {
-            combine(buds.connection, buds.state, codec.access) { _, _, _ -> }
-                .collect { context.contentResolver.notifyChange(URI, null) }
+            // Only what the partner is told, and not in bursts: each notice makes it ask again.
+            combine(buds.connection, buds.state, codec.access) { connection, state, codec ->
+                listOf(connection, state.left?.level, state.right?.level, state.case?.level, state.noiseMode, codec)
+            }.distinctUntilChanged().conflate().collect {
+                context.contentResolver.notifyChange(URI, null)
+                delay(300)
+            }
         }
         scope.launch {
             // Settling first gives freshly connected buds time to report their settings.
@@ -48,7 +53,7 @@ class MusicLink(
     fun playing(song: Song, from: IBinder?) {
         scope.launch {
             if (from != null && from != player) {
-                player?.unlinkToDeath(playerDied, 0)
+                runCatching { player?.unlinkToDeath(playerDied, 0) } // Throws if that app has already gone.
                 player = from
                 // If the music app is killed it can't say goodbye.
                 runCatching { from.linkToDeath(playerDied, 0) }.onFailure { player = null }

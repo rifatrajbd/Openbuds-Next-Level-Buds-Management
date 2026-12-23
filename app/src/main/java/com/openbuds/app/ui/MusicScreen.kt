@@ -111,7 +111,7 @@ private fun CodecControls(state: CodecState, auto: Boolean, ldac: LdacQuality, a
     }
     Spacer(Modifier.height(16.dp))
     MainSwitch("Best quality automatically", auto, actions.onAuto)
-    Explanation("Each time your buds connect, OpenBuds switches them to the best codec that your phone and buds share.")
+    Explanation("Each time your buds connect, OpenBuds switches them to the best codec that your phone and buds share. The music pauses for a moment when the codec changes.")
 
     val codec = state.codec
     if (codec?.isLdac == true) {

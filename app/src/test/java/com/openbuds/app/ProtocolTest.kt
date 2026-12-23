@@ -138,6 +138,31 @@ class ProtocolTest {
             assertEquals(false, s.state.value.toggles[Toggle.GAME_MODE])
         }
 
+    @Test fun quickTapsShowAtOnceAndOnlyTheLastIsSent() {
+        val buds = FakeBuds()
+        session(buds) { s ->
+            s.handshake()
+            coroutineScope {
+                val taps = listOf(true, false, true, false, true).map { on ->
+                    async(start = CoroutineStart.UNDISPATCHED) { s.send(BudsCommand.SetToggle(Toggle.GAME_MODE, on)) }
+                        .also { assertEquals(on, s.state.value.toggles[Toggle.GAME_MODE]) }
+                }
+                assertEquals(List(5) { 0 }, taps.awaitAll())
+            }
+            assertEquals(true, s.state.value.toggles[Toggle.GAME_MODE])
+            // The first was already on its way; the three in the middle were overtaken.
+            assertEquals(2, buds.received.count { it.first == OppoProtocol.SWITCH_SET })
+        }
+    }
+
+    @Test fun laterTapsReplaceEarlierOnes() {
+        val anc = BudsCommand.SetNoise(NoiseMode.ANC)
+        assertTrue(BudsCommand.SetNoise(NoiseMode.OFF).replaces(anc))
+        assertFalse(anc.replaces(BudsCommand.SetNoise(NoiseMode.ANC, AncLevel.LOW)))
+        assertFalse(BudsCommand.SetToggle(Toggle.GAME_MODE, true).replaces(BudsCommand.SetToggle(Toggle.GOLDEN_SOUND, true)))
+        assertFalse(BudsCommand.FindBuds(false).replaces(BudsCommand.FindBuds(true)))
+    }
+
     @Test fun liveUpdatesArrive() {
         val buds = FakeBuds()
         session(buds) { s ->

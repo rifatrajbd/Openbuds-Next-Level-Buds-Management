@@ -19,6 +19,9 @@ import com.openbuds.app.R
 import com.openbuds.app.core.BudsState
 import com.openbuds.app.core.Catalog
 import com.openbuds.app.core.EarState
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Product pictures, by catalog name. They are realme's own images: get permission
@@ -57,8 +60,10 @@ fun ProductThumbnail(name: String) {
     pictureOf(name)?.let { Image(painterResource(it), null, Modifier.size(56.dp)) }
 }
 
+private const val IDLE_MS = 14_000f
+
 /**
- * The buds themselves: they spring up, swing round to face you, then hover.
+ * The buds themselves: they spring up, swing round to face you, then hover for a moment.
  * [onStage] adds the turning shape behind them.
  */
 @Composable
@@ -67,27 +72,29 @@ fun ProductArt(name: String, state: BudsState, modifier: Modifier = Modifier, on
     val entrance = remember(picture) { Animatable(0f) }
     LaunchedEffect(picture) { entrance.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 90f)) }
 
-    val idle = rememberInfiniteTransition(label = "idle")
-    val hover by idle.animateFloat(
-        -1f, 1f, infiniteRepeatable(tween(2600, easing = EaseInOutSine), RepeatMode.Reverse), label = "hover"
-    )
-    val turn by idle.animateFloat(
-        -1f, 1f, infiniteRepeatable(tween(4100, easing = EaseInOutSine), RepeatMode.Reverse), label = "turn"
-    )
-    val spin by idle.animateFloat(0f, 360f, infiniteRepeatable(tween(60_000, easing = LinearEasing)), label = "spin")
-
     val inCase = state.leftEar == EarState.IN_CASE && state.rightEar == EarState.IN_CASE
+    // Moves for a while, then comes to rest: endless motion would redraw the whole screen for as long as it's open.
+    val idle = remember(picture) { Animatable(0f) }
+    LaunchedEffect(picture, inCase) {
+        if (idle.value == 1f) idle.snapTo(0f)
+        idle.animateTo(1f, tween((IDLE_MS * (1 - idle.value)).toInt(), easing = LinearEasing))
+    }
+    // Grows from nothing and fades back to it, so there's no jolt at either end.
+    fun swell() = (1 - cos(2 * PI.toFloat() * idle.value)) / 2
+    fun hover() = swell() * sin(idle.value * IDLE_MS / 5200 * 2 * PI.toFloat())
+    fun turn() = swell() * sin(idle.value * IDLE_MS / 8200 * 2 * PI.toFloat())
+
     val shadow = MaterialTheme.colorScheme.scrim
 
     Box(modifier, Alignment.Center) {
         if (onStage) Cookie(Modifier.fillMaxSize().graphicsLayer {
-            rotationZ = spin
+            rotationZ = 45 * swell()
             scaleX = entrance.value
             scaleY = entrance.value
         }) {}
         if (picture == null) {
             BudsIcons(state, Modifier.graphicsLayer {
-                translationY = hover * 4.dp.toPx()
+                translationY = hover() * 4.dp.toPx()
                 scaleX = entrance.value
                 scaleY = entrance.value
             })
@@ -101,15 +108,15 @@ fun ProductArt(name: String, state: BudsState, modifier: Modifier = Modifier, on
                     alpha = (e * 2).coerceIn(0f, 1f)
                     scaleX = 0.6f + 0.4f * e
                     scaleY = 0.6f + 0.4f * e
-                    translationY = (1 - e) * 80.dp.toPx() + hover * 4.dp.toPx()
+                    translationY = (1 - e) * 80.dp.toPx() + hover() * 4.dp.toPx()
                     // Resting buds sit straighter than buds in use.
-                    rotationY = (1 - e) * -70f + turn * (if (inCase) 4f else 9f)
+                    rotationY = (1 - e) * -70f + turn() * (if (inCase) 4f else 9f)
                     cameraDistance = 14f * density
                 },
             )
             Canvas(Modifier.width(140.dp).height(10.dp)) {
                 // Tighter as the buds come down.
-                val spread = (0.8f + 0.08f * hover) * entrance.value.coerceIn(0f, 1f)
+                val spread = (0.8f + 0.08f * hover()) * entrance.value.coerceIn(0f, 1f)
                 scale(spread, spread * size.height / size.width) {
                     val fade = Brush.radialGradient(listOf(shadow.copy(alpha = 0.3f), Color.Transparent), radius = size.width / 2)
                     drawCircle(fade, size.width / 2)

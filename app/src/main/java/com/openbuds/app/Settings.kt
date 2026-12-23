@@ -22,8 +22,8 @@ class Settings(context: Context) {
         set(value) = prefs.edit { putBoolean("auto_codec", value) }
 
     var ldac: LdacQuality
-        get() = LdacQuality.entries.firstOrNull { it.name == prefs.getString("ldac", null) } ?: LdacQuality.BEST
-        set(value) = prefs.edit { putString("ldac", value.name) }
+        get() = LdacQuality.entries.firstOrNull { it.name == prefs.getString("ldac_quality", null) } ?: LdacQuality.ADAPTIVE
+        set(value) = prefs.edit { putString("ldac_quality", value.name) }
 
     /** Whether Tuned Music may see the buds and set them up for its music. */
     var tuned: Boolean

@@ -27,6 +27,8 @@ class Stage(@Volatile var look: Look, @Volatile var shapes: Shapes) {
     /** Degrees turned by hand or by an animation. */
     @Volatile var turn = 0f
     @Volatile var size = 1f
+
+    fun pose() = listOf(look, shapes, lid, left, right, turn, size)
 }
 
 /** Draws a [Stage] on a transparent background, on its own thread, for as long as it's visible. */
@@ -78,6 +80,8 @@ private class Painter(
     private var running = false
     private var failed = false
     private var scene: Scene? = null
+    private var drawn: Any? = null
+    private var drawnAt = 0L
 
     init {
         handler.post { attempt { start() } }
@@ -113,9 +117,14 @@ private class Painter(
 
     override fun doFrame(nanos: Long) {
         if (!running || failed) return
-        attempt {
-            scene!!.draw(width, height, if (ValueAnimator.areAnimatorsEnabled()) nanos / 1e9 else 0.0)
+        val drifts = ValueAnimator.areAnimatorsEnabled()
+        val now = stage.pose() + width + height
+        // Every new picture makes the whole screen redraw, so the slow drift gets by with fewer.
+        if (now != drawn || drifts && nanos - drawnAt > DRIFT_NANOS) attempt {
+            scene!!.draw(width, height, if (drifts) nanos / 1e9 else 0.0)
             check(EGL14.eglSwapBuffers(display, target)) { "swap failed" }
+            drawn = now
+            drawnAt = nanos
         }
         Choreographer.getInstance().postFrameCallback(this)
     }
@@ -151,6 +160,10 @@ private class Painter(
         val count = IntArray(1)
         EGL14.eglChooseConfig(display, wanted, 0, found, 0, 1, count, 0)
         return found[0].takeIf { count[0] > 0 }
+    }
+
+    private companion object {
+        const val DRIFT_NANOS = 30_000_000L
     }
 }
 
